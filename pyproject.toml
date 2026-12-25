@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trans-document-cli"
+version = "1.0.0rc1"
+description = "Windows CLI for single-document translation using the Google Translate website"
+readme = "README.md"
+requires-python = ">=3.12"
+dynamic = ["dependencies"]
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3.12",
+]
+
+[project.urls]
+Repository = "https://github.com/David-Abravanel/TRANS"
+
+[project.scripts]
+trans = "transcli.cli:entrypoint"
+
+[tool.setuptools]
+packages = ["transcli"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
