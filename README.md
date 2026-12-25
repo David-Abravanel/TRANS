@@ -27,12 +27,39 @@ fallback. Workbooks are disabled because Google changed formulas in testing.
 
 ## Install and run
 
-Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/)
-with the `py` launcher, and [Google Chrome](https://www.google.com/chrome/)
-in its standard Windows location. Internet access is required. The installer
-does not install Chrome. This is a Python CLI, not a standalone binary.
+### Windows 10/11 x64 installer
 
-### Recommended: install the `trans` command with pipx
+1. Open [Releases](https://github.com/David-Abravanel/TRANS/releases) and
+   choose **TRANS-Setup.exe** under Assets, not the source ZIP. If there is
+   no published installer yet, use the Python installation below.
+2. Double-click the installer and choose **Install**. It checks for
+   [Google Chrome](https://www.google.com/chrome/) in its standard Windows
+   location. If missing, it offers to open Google's download page. Finish
+   installing Chrome and run TRANS Setup again.
+3. Open a **new** Command Prompt or Windows Terminal and type `trans --help`.
+   For example, `trans "C:\Movies\My Movie.srt" --to he` translates one file.
+
+No separate Python, pipx, administrator access or PowerShell installation
+commands are needed for this option. The installer includes private Python,
+checks the runtime and `trans --version`, and adds only the TRANS `bin`
+directory to your user PATH. It never installs Chrome or changes its settings.
+Translations require internet access. This is a command-line tool, not a GUI.
+
+The installer is **not code-signed**. Windows may show a publisher warning.
+Download only from this repository and compare the SHA-256 with `SHA256SUMS.txt`
+when verifying a release. Do not disable Windows security controls.
+
+To update, close TRANS and run the new installer. To remove it, go to
+**Settings → Apps → Installed apps → TRANS → Uninstall**. This leaves Chrome,
+your documents and other Python installations alone. If you previously
+installed a different copy with pipx, uninstall that copy separately to avoid
+two `trans` commands. See [Windows build and verification](installer/README.md).
+
+### Alternative: install the `trans` command with pipx
+
+Both source installation methods below require
+[Python 3.12 for Windows](https://www.python.org/downloads/windows/) with the
+`py` launcher and Google Chrome. They do not install Chrome.
 
 In PowerShell, run:
 
