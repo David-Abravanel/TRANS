@@ -141,6 +141,10 @@ def _timing(line: str, fmt: str, target: str) -> str:
     return f"{convert(start)} --> {convert(end)}" + line[len(line.rstrip("\r\n")):]
 
 
+class NonNumericCueID(ValueError):
+    """Only this parse failure can indicate a translated SRT identifier."""
+
+
 def _blocks(doc: _Template, lines: list[str], target: str):
     fmt = doc.fmt
     newline = lines[0][len(lines[0].rstrip("\r\n")):] or "\n"
@@ -184,7 +188,7 @@ def _blocks(doc: _Template, lines: list[str], target: str):
         identifier = None
         if fmt != "sbv" and "-->" not in first:
             if (fmt == "srt" or target == "srt") and not re.fullmatch(r"[0-9]+", first):
-                raise ValueError(f"Not a numeric SRT cue ID: {first}")
+                raise NonNumericCueID(f"Not a numeric SRT cue ID: {first}")
             identifier = block.pop(0)
             doc.parts.append(identifier)
         elif doc.converting and target == "srt":

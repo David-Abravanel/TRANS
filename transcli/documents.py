@@ -2,10 +2,11 @@
 from collections import Counter
 from hashlib import sha256
 import re
+import unicodedata
 
 from . import formats, language
 from .model import read_text, write_text
-from .subtitles import _parse
+from .subtitles import NonNumericCueID, _parse
 
 
 def inspect_source(path):
@@ -51,45 +52,55 @@ def _lines(text):
     return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
 
 
-def _align_srt(before, rows, source, target):
-    """Recover written-out IDs only at uniquely anchored source header positions."""
+def _recover_srt_ids(before, rows):
+    """Called only after a nonnumeric ID in the download, never on normal input."""
     if len(before) != len(rows):
         raise ValueError("Google changed the subtitle paragraph count.")
     if any(bool(a.strip()) != bool(b.strip()) for a, b in zip(before, rows)):
         raise ValueError("Google changed a subtitle separator or emptied a line.")
-    # The source has already passed the strict SRT parser. A number in a
-    # dialogue line is never an ID, even if it is the only word on that line.
-    anchors = Counter(line.strip() for line in before if "-->" in line)
-    script = language.target_script(target)
-    repairs = []
-    dialogue = []
-    start = True
-    cue = 0
-    for i, line in enumerate(before):
-        if not line.strip():
-            start = True
+    # The source passed the strict parser: only a timing line may contain
+    # "-->", and only an ID or a blank may immediately precede that line.
+    timings = [i for i, line in enumerate(before) if "-->" in line]
+    anchors = Counter(tuple(before[i].split()[:3]) for i in timings)
+    fixed = rows.copy()
+    count = 0
+    for cue, i in enumerate(timings, 1):
+        if rows[i] != before[i]:
+            raise ValueError(f"Cue {cue}: timing or order changed.")
+        if not i or not before[i-1].strip() or rows[i-1] == before[i-1]:
             continue
-        if start:
-            start = False
-            cue += 1
-            timing = i if "-->" in line else i + 1
-            if timing >= len(before) or "-->" not in before[timing] or rows[timing] != before[timing]:
-                raise ValueError(f"Cue {cue}: timing or order changed.")
-            if timing != i and rows[i] != line:
-                label = rows[i].strip()
-                if (anchors[before[timing].strip()] != 1 or not label[0].isalpha()
-                        or not all(ch in " -־" or (ch.isalpha() and script.fullmatch(ch)) for ch in label)):
-                    raise ValueError(f"Cue {cue}: changed or ambiguous SRT ID.")
-                repairs.append(i)
-        elif "-->" not in line:
-            if "-->" in rows[i]:
-                raise ValueError(f"Cue {cue}: unexpected timestamp in dialogue.")
-            dialogue.append(i)
-    # A translated ID is not evidence of translated dialogue.
-    _check_text([before[i] for i in dialogue], [rows[i] for i in dialogue], source, target)
-    for i in repairs:
-        rows[i] = before[i]
-    return len(repairs)
+        label = rows[i-1].strip()
+        # Unicode letters, combining marks, separators and word punctuation.
+        # A conflicting number, mixed identifier or markup is not a word label.
+        words = any(c.isalpha() for c in label) and all(
+            c.isalpha() or unicodedata.category(c) in {"Mn", "Mc", "Pd", "Zs", "Cf"}
+            or c in "'’" for c in label)
+        if not words or anchors[tuple(before[i].split()[:3])] != 1:
+            raise ValueError(f"Cue {cue}: changed or ambiguous SRT ID.")
+        fixed[i-1] = before[i-1]
+        count += 1
+    return fixed, count
+
+
+def _validate_srt(text, before, rows, endings, source, target, ui):
+    expected = _parse(text, "srt", "srt")
+    output = "".join(row + end for row, end in zip(rows, endings, strict=True))
+    try:
+        actual = _parse(output, "srt", "srt")
+    except NonNumericCueID:
+        fixed, count = _recover_srt_ids(before, rows)
+        output = "".join(row + end for row, end in zip(fixed, endings, strict=True))
+        actual = _parse(output, "srt", "srt")
+        ui.debug(f"Restored {count} original SRT IDs at matching timestamps.")
+    if len(expected.cues) != len(actual.cues):
+        raise ValueError(f"Expected {len(expected.cues)} cues, received {len(actual.cues)}.")
+    for i, (a, b) in enumerate(zip(expected.cues, actual.cues), 1):
+        if a != b:
+            raise ValueError(f"Cue {i}: ID, timing, order or line count changed.")
+    # IDs and timestamps are never evidence of translated content.
+    _check_text(expected.units, actual.units, source, target)
+    ui.subtitles = len(actual.cues)
+    return output
 
 
 def deliver(path, candidate, source, target, get_site, ui):
@@ -145,28 +156,18 @@ def deliver(path, candidate, source, target, get_site, ui):
         rows = [p.text for p in result.paragraphs]
         if result.tables or len(rows) != len(before) or any("\n" in r or "\r" in r for r in rows):
             raise ValueError("Google changed the document paragraph structure.")
-        if ext == "srt":
-            recovered = _align_srt(before, rows, source, target)
-            if recovered:
-                ui.debug(f"Restored {recovered} original SRT IDs at matching timestamps.")
-        elif any(a.strip() and not b.strip() for a, b in zip(before, rows)):
+        if any(a.strip() and not b.strip() for a, b in zip(before, rows)):
             raise ValueError("Google returned an empty paragraph for nonempty source text.")
         # Keep Google's dialogue verbatim, including any changes to tags.
         endings = re.findall(r"\r\n|\r|\n", text) + [""]
-        output = "".join(row + ending for row, ending in zip(rows, endings, strict=True))
-        write_text(candidate, output, codec)
     with ui.stage("Validating subtitles" if ext == "srt" else "Validating text"):
+        if ext == "srt":
+            output = _validate_srt(text, before, rows, endings, source, target, ui)
+        else:
+            output = "".join(row + ending for row, ending in zip(rows, endings, strict=True))
+        write_text(candidate, output, codec)
         saved, encoding = read_text(candidate)
         if encoding != codec or saved != output:
             raise ValueError("Saved text differs from the downloaded document.")
-        if ext == "txt":
-            return
-        expected = _parse(text, "srt", "srt").cues
-        actual = _parse(saved, "srt", "srt").cues
-        if len(expected) != len(actual):
-            raise ValueError(f"Expected {len(expected)} cues, received {len(actual)}.")
-        for i, (a, b) in enumerate(zip(expected, actual), 1):
-            if a != b:
-                raise ValueError(f"Cue {i}: ID, timing, order or line count changed.")
-        ui.subtitles = len(actual)
-        ui.debug(f"Verified {len(actual)} subtitle cues; dialogue left as downloaded.")
+        if ext == "srt":
+            ui.debug(f"Verified {ui.subtitles} subtitle cues; dialogue left as downloaded.")

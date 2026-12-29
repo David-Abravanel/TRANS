@@ -142,11 +142,15 @@ linguistic validation; shared scripts, many names and mixed-language material
 can cause false positives or negatives. Native output is the untouched download.
 TXT and SRT dialogue use Google's returned wording with the original line
 endings and encoding. SRT checks cue count, IDs, order, timestamps and line
-counts. If Google returns words in place of a numeric SRT ID, TRANS uses
+counts. Only an SRT-to-SRT download that fails parsing on a nonnumeric
+cue ID triggers a second, local structural check. There is no second upload
+or intermediate save. If Google returns words in place of an ID, TRANS uses
 the original ID only at the corresponding header with a unique, unchanged
 timestamp and matching paragraph boundaries. A different numeric ID, changed
 timing or ambiguous alignment stops publication. This does not rewrite
-numbers in dialogue. **Google can remove or change tags, speaker labels,
+numbers in dialogue. No language-specific dictionary is used. A TXT or Word
+file containing subtitle-like text is still treated as TXT or Word.
+**Google can remove or change tags, speaker labels,
 numbers and URLs in dialogue.** Use `--format docx` with
 SRT or TXT to keep Google's actual file instead of extracting paragraphs.
 
