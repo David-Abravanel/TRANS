@@ -11,7 +11,7 @@ LANGUAGES = dict(
     hu="Hungarian", id="Indonesian", vi="Vietnamese", ru="Russian",
     uk="Ukrainian", bg="Bulgarian", ar="Arabic", fa="Persian", ur="Urdu",
     el="Greek", hi="Hindi", ja="Japanese", ko="Korean", th="Thai",
-    **{"zh-CN": "Chinese (Simplified)"},
+    **{"zh-CN": "Chinese (Simplified)", "zh-TW": "Chinese (Traditional)"},
 )
 SHARED = {
     "latin": "en fr es it de pt nl pl tr ro sv da fi cs hu id vi sk hr sl et lv lt sw af ms sq",
@@ -28,6 +28,33 @@ SCRIPTS = (
 )
 PATTERNS = {key: re.compile(expr) for key, expr in SCRIPTS}
 UNCERTAIN = "Source language uncertain or unsupported. Specify --from CODE (see --languages)."
+
+# Both varieties use Han. Count distinct, common diagnostic characters so
+# a repeated name cannot dominate a sample. Never convert the input text.
+_TRADITIONAL = frozenset(
+    "這個們為麼來過還說話聽見時後會從對沒讓誰應當裡點樣開關門問題學習"
+    "電愛認識覺實經長發現寫讀書請謝歡樂頭夢親帶進離別給錢車運動風"
+    "國臺灣語體簡轉換詞萬歲間氣東邊師醫辦嗎與總難場報錯機張聲遠處無"
+    "買賣熱飯腦係隻專業廣於變輕飛訴記結準備幫屬"
+    "鄭製麗詩聰願視訊網頁龍馬貓漢聖華慶數據試測該濟線權"
+)
+_SIMPLIFIED = frozenset(
+    "这个们为来过还说话听见时会从对没让谁应当点样开关门问题学习"
+    "电爱认识觉实经长发现写读书请谢欢乐头梦亲带进离别给钱车运动风"
+    "国湾语体简转换词万岁间气东边师医办吗与总难场报错机张声远处无"
+    "买卖热饭脑专业广变轻飞诉记结备帮属"
+    "郑丽诗聪愿视讯网页龙马猫汉圣华庆数据试测该济线权"
+)
+
+
+def _chinese_variant(letters):
+    chars = set(letters)
+    traditional = len(chars & _TRADITIONAL)
+    simplified = len(chars & _SIMPLIFIED)
+    if not (traditional or simplified) or max(traditional, simplified) < 2 * min(traditional, simplified):
+        raise ValueError(UNCERTAIN)
+    code = "zh-TW" if traditional > simplified else "zh-CN"
+    return code, max(traditional, simplified) / (traditional + simplified)
 
 
 def _windows(units):
@@ -90,6 +117,9 @@ def _classify(text: str):
     script, count = counts.most_common(1)[0]
     if count < len(letters) * .72:
         raise ValueError(UNCERTAIN)
+    if script == "zh-CN":
+        code, confidence = _chinese_variant(letters)
+        return code, confidence * count / len(letters)
     if script not in SHARED:
         return script, count / len(letters)
     if count < 18:
@@ -155,4 +185,6 @@ def vote(units, debug=lambda _: None):
 
 
 def target_script(code):
+    if code == "zh-TW":
+        return PATTERNS["zh-CN"]
     return PATTERNS[next((k for k, v in SHARED.items() if code in v.split()), code)]

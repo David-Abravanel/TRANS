@@ -1,4 +1,4 @@
-# TRANS 1.0.0-rc.1
+# TRANS 1.0.0-rc.2
 
 Translate a file from PowerShell or Command Prompt using the **Google Translate
 website**. TRANS uploads one whole document, runs Chrome in the background
@@ -12,6 +12,9 @@ trans "My Movie.srt" --to he
 **Windows only · Experimental · Not affiliated with Google.** No API key or
 Microsoft Office required. This tool sends complete files to Google. Only
 use it for material you have permission to share and translate.
+
+This is a **prerelease**, not the final 1.0.0. Clean Windows 10/11 desktop
+acceptance and SmartScreen testing are still pending.
 
 ## Supported files
 
@@ -30,8 +33,7 @@ fallback. Workbooks are disabled because Google changed formulas in testing.
 ### Windows 10/11 x64 installer
 
 1. Open [Releases](https://github.com/David-Abravanel/TRANS/releases) and
-   choose **TRANS-Setup.exe** under Assets, not the source ZIP. If there is
-   no published installer yet, use the Python installation below.
+   choose **TRANS-Setup.exe** under Assets, not the source ZIP.
 2. Double-click the installer and choose **Install**. It checks for
    [Google Chrome](https://www.google.com/chrome/) in its standard Windows
    location. If missing, it offers to open Google's download page. Finish
@@ -104,6 +106,7 @@ the source. Delete the local `.venv` to uninstall this copy.
 
 ```powershell
 trans "D:\Movies\Movie.srt" --to he
+trans "D:\Movies\Movie.srt" --from zh-TW --to he
 trans "D:\Movies\Movie.srt" --to he --format docx
 trans "D:\Movies" --recursive --from en --to he
 trans notes.txt --from he --to en --format docx -o English.docx
@@ -137,10 +140,14 @@ The checker rejects unreadable, unchanged or obviously incomplete results
 and looks for target-script text throughout long documents. This is not
 linguistic validation; shared scripts, many names and mixed-language material
 can cause false positives or negatives. Native output is the untouched download.
-SRT and TXT take the returned paragraphs verbatim with the original line
-endings and encoding. SRT checks cue count, IDs, ordering, timings and line
-counts. **Google can remove or change tags, speaker labels, numbers and
-URLs.** TRANS does not restore or correct them. Use `--format docx` with
+TXT and SRT dialogue use Google's returned wording with the original line
+endings and encoding. SRT checks cue count, IDs, order, timestamps and line
+counts. If Google returns words in place of a numeric SRT ID, TRANS uses
+the original ID only at the corresponding header with a unique, unchanged
+timestamp and matching paragraph boundaries. A different numeric ID, changed
+timing or ambiguous alignment stops publication. This does not rewrite
+numbers in dialogue. **Google can remove or change tags, speaker labels,
+numbers and URLs in dialogue.** Use `--format docx` with
 SRT or TXT to keep Google's actual file instead of extracting paragraphs.
 
 ## Behavior
@@ -165,6 +172,9 @@ SRT or TXT to keep Google's actual file instead of extracting paragraphs.
   of usable weight. Short fragments of one sentence can be classified together.
   Mixed or insufficient evidence prompts for `--from`. `-v` shows window votes
   when voting is used. One source per file; not every language pair is tested.
+  Traditional (`zh-TW`) and Simplified (`zh-CN`) Chinese are distinguished
+  by common written characters, not the filename. Shared characters alone
+  may be ambiguous; specify the source explicitly in that case.
 - A protected-only file with no translatable text is copied unchanged for
   same-format output and explicitly reported as a copy, not a translation.
 - A single Chrome instance serves the directory. Each input gets a fresh

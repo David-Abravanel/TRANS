@@ -15,7 +15,7 @@ from .browser import BrowserError, chromium
 from .help import guide
 from .terminal import Terminal, display
 
-VERSION = "TRANS 1.0.0-rc.1"
+VERSION = "TRANS 1.0.0-rc.2"
 
 
 def arguments(argv):

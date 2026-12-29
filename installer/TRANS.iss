@@ -1,5 +1,7 @@
-#define AppVersion "1.0.0-rc.1"
+#define AppVersion "1.0.0-rc.2"
 #define Payload "..\build\windows\payload"
+#define ReadyNotice "Setup includes a private Python runtime and adds trans to your user PATH. TRANS requires Google Chrome and sends each document you translate to Google."
+#define FinishNotice "TRANS is installed. Open a new Command Prompt or Windows Terminal and type trans --help to get started."
 
 [Setup]
 AppId=David-Abravanel.TRANS
@@ -26,8 +28,10 @@ UninstallDisplayIcon={app}\bin\trans.exe
 
 [Messages]
 ReadyLabel1=Install TRANS for your Windows account
-ReadyLabel2a=Setup includes a private Python runtime and adds the trans command to your user PATH. Google Chrome is required. Translation sends the entire selected document to Google.
-FinishedLabel=TRANS has been installed. Open a new Command Prompt or Windows Terminal and type trans --help to get started.
+ReadyLabel2a={#ReadyNotice}
+ReadyLabel2b={#ReadyNotice}
+FinishedLabel={#FinishNotice}
+FinishedLabelNoIcons={#FinishNotice}
 
 [Files]
 Source: "{#Payload}\runtime\*"; DestDir: "{app}\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs

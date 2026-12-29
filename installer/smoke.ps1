@@ -46,7 +46,7 @@ foreach ($phase in 'first','upgrade') {
 $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + (UserPath)
 if ((Get-Command trans.exe).Source -ne $exe) { throw 'Incorrect CLI resolution.' }
 $version = trans --version
-if ($LASTEXITCODE -or $version -cne 'TRANS 1.0.0-rc.1') { throw "Unexpected version: $version" }
+if ($LASTEXITCODE -or $version -cne 'TRANS 1.0.0-rc.2') { throw "Unexpected version: $version" }
 if (!(trans --formats | Select-String 'pptx')) { throw 'Formats unavailable.' }
 if (!(trans --help --help-lang he | Select-String 'Movie-TRANS-he.srt')) { throw 'Hebrew help unavailable.' }
 if (Get-Command python.exe -ErrorAction SilentlyContinue) { throw 'Python leaked into PATH.' }

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "trans-document-cli"
-version = "1.0.0rc1"
+version = "1.0.0rc2"
 description = "Windows CLI for single-document translation using the Google Translate website"
 readme = "README.md"
 requires-python = ">=3.12"

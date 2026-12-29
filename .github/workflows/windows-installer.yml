@@ -21,6 +21,11 @@ jobs:
         with:
           python-version: '3.13'
           architecture: x64
+      - name: Check Chinese detection and subtitle integrity offline
+        run: |
+          python -m pip install "pytest>=8,<10" "python-docx>=1.2,<2" "rich>=13,<16"
+          if ($LASTEXITCODE) { throw 'Test dependency installation failed.' }
+          python -B -m pytest -q tests/test_srt_document_ids.py
       - name: Build native command, private runtime and Inno Setup
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,4 +90,6 @@ jobs:
           gh release create "$GITHUB_REF_NAME" TRANS-Setup.exe SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag "${flags[@]}" \
             --title "TRANS ${GITHUB_REF_NAME#v} for Windows x64" \
-            --notes "Download TRANS-Setup.exe. Requires Google Chrome. Includes private Python; no PowerShell installation commands. Unsigned installer. TRANS uploads entire documents to Google. All formats are experimental."
+            --notes "Download TRANS-Setup.exe and compare its SHA-256 against SHA256SUMS.txt. The unsigned Windows x64 installer includes private Python and requires Google Chrome. TRANS uploads the entire selected document to Google. All formats are experimental.
+
+          This candidate distinguishes Traditional and Simplified Chinese, restores written-out SRT cue IDs only at matching unique timestamps without rewriting dialogue, and clarifies setup instructions. Clean Windows 10/11 desktop acceptance, cross-version upgrade and SmartScreen testing remain pending."

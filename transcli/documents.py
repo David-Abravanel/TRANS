@@ -1,4 +1,5 @@
 """One Google Documents submission. Never edit the words returned by Google."""
+from collections import Counter
 from hashlib import sha256
 import re
 
@@ -50,6 +51,47 @@ def _lines(text):
     return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
 
 
+def _align_srt(before, rows, source, target):
+    """Recover written-out IDs only at uniquely anchored source header positions."""
+    if len(before) != len(rows):
+        raise ValueError("Google changed the subtitle paragraph count.")
+    if any(bool(a.strip()) != bool(b.strip()) for a, b in zip(before, rows)):
+        raise ValueError("Google changed a subtitle separator or emptied a line.")
+    # The source has already passed the strict SRT parser. A number in a
+    # dialogue line is never an ID, even if it is the only word on that line.
+    anchors = Counter(line.strip() for line in before if "-->" in line)
+    script = language.target_script(target)
+    repairs = []
+    dialogue = []
+    start = True
+    cue = 0
+    for i, line in enumerate(before):
+        if not line.strip():
+            start = True
+            continue
+        if start:
+            start = False
+            cue += 1
+            timing = i if "-->" in line else i + 1
+            if timing >= len(before) or "-->" not in before[timing] or rows[timing] != before[timing]:
+                raise ValueError(f"Cue {cue}: timing or order changed.")
+            if timing != i and rows[i] != line:
+                label = rows[i].strip()
+                if (anchors[before[timing].strip()] != 1 or not label[0].isalpha()
+                        or not all(ch in " -־" or (ch.isalpha() and script.fullmatch(ch)) for ch in label)):
+                    raise ValueError(f"Cue {cue}: changed or ambiguous SRT ID.")
+                repairs.append(i)
+        elif "-->" not in line:
+            if "-->" in rows[i]:
+                raise ValueError(f"Cue {cue}: unexpected timestamp in dialogue.")
+            dialogue.append(i)
+    # A translated ID is not evidence of translated dialogue.
+    _check_text([before[i] for i in dialogue], [rows[i] for i in dialogue], source, target)
+    for i in repairs:
+        rows[i] = before[i]
+    return len(repairs)
+
+
 def deliver(path, candidate, source, target, get_site, ui):
     ext = path.suffix[1:].lower()
     wrapped = ext in ("srt", "txt")
@@ -84,7 +126,8 @@ def deliver(path, candidate, source, target, get_site, ui):
         if kind == "docx":
             # The Office parser checks ZIP bounds and Word XML before we read text.
             after = formats.load(raw, "txt").units
-            _check_text(before, after, source, target)
+            if ext != "srt" or raw == candidate:
+                _check_text(before, after, source, target)
         elif kind in ("xlsx", "pptx"):
             from .native_office import validate
             validate(upload, raw, source, target)
@@ -102,7 +145,11 @@ def deliver(path, candidate, source, target, get_site, ui):
         rows = [p.text for p in result.paragraphs]
         if result.tables or len(rows) != len(before) or any("\n" in r or "\r" in r for r in rows):
             raise ValueError("Google changed the document paragraph structure.")
-        if any(a.strip() and not b.strip() for a, b in zip(before, rows)):
+        if ext == "srt":
+            recovered = _align_srt(before, rows, source, target)
+            if recovered:
+                ui.debug(f"Restored {recovered} original SRT IDs at matching timestamps.")
+        elif any(a.strip() and not b.strip() for a, b in zip(before, rows)):
             raise ValueError("Google returned an empty paragraph for nonempty source text.")
         # Keep Google's dialogue verbatim, including any changes to tags.
         endings = re.findall(r"\r\n|\r|\n", text) + [""]
